@@ -15,6 +15,8 @@ param(
   [string]$KeyPath = "$env:USERPROFILE\.tauri\mot-overlay.key",
   [string]$TargetDir = "",
   [string]$TailscaleDir = "",
+  # Envoi SSH vers le serveur Tailscale, ex: "utilisateur@ip-du-serveur:/DATA/mot-overlay"
+  [string]$ScpTarget = "",
   [switch]$PublishGitHub
 )
 
@@ -26,7 +28,7 @@ Set-Location $root
 $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
 $conf = Get-Content src-tauri\tauri.conf.json -Raw | ConvertFrom-Json
 $endpoints = @($conf.plugins.updater.endpoints)
-$tsEndpoint = $endpoints | Where-Object { $_ -match '\.ts\.net/' } | Select-Object -First 1
+$tsEndpoint = $endpoints | Where-Object { $_ -match '\.ts\.net(:\d+)?/' } | Select-Object -First 1
 $ghEndpoint = $endpoints | Where-Object { $_ -match '^https://github\.com/' } | Select-Object -First 1
 if ("$tsEndpoint$ghEndpoint" -match 'MACHINE\.TAILNET|/ORGANISATION/') {
   Write-Warning "tauri.conf.json contient encore des endpoints d'exemple (MACHINE.TAILNET / ORGANISATION). Remplacez-les avant de distribuer."
@@ -87,6 +89,16 @@ if ($TailscaleDir) {
   Copy-Item (Join-Path $out $fileName) $TailscaleDir -Force
   Copy-Item (Join-Path $out "tailscale\latest.json") $TailscaleDir -Force
   Write-Host "==> Copie vers $TailscaleDir" -ForegroundColor Green
+}
+
+if ($ScpTarget) {
+  # L'installeur d'abord, le manifeste ensuite : un client ne voit jamais un latest.json
+  # qui pointe vers un fichier pas encore copie.
+  scp (Join-Path $out $fileName) "$ScpTarget/"
+  if ($LASTEXITCODE -ne 0) { throw "Echec de l'envoi scp de l'installeur" }
+  scp (Join-Path $out "tailscale\latest.json") "$ScpTarget/latest.json"
+  if ($LASTEXITCODE -ne 0) { throw "Echec de l'envoi scp du manifeste" }
+  Write-Host "==> Envoye vers $ScpTarget" -ForegroundColor Green
 }
 
 if ($PublishGitHub) {

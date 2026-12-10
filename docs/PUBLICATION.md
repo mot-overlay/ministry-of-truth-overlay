@@ -12,24 +12,27 @@
    ```
    Les releases se publient avec `gh`, donc **aucune minute GitHub Actions n'est consommée**.
 
-### 2. Tailscale Funnel (serveur maison, aucun port ouvert sur la box)
-Sur le serveur :
-1. Dans la console d'administration Tailscale, activez **HTTPS** (DNS → HTTPS Certificates) et **Funnel** (Access controls → attribut `funnel`).
-2. Créez un dossier, par exemple `/srv/mot-overlay` ou `D:\srv\mot-overlay`.
-3. Exposez **uniquement ce dossier** :
-   ```bash
-   tailscale funnel --bg --set-path /mot-overlay /srv/mot-overlay
-   ```
-4. Notez l'adresse obtenue : `https://<machine>.<tailnet>.ts.net/mot-overlay/`.
+### 2. Tailscale Funnel sur zimaos (déjà configuré le 2026-12-10)
+Configuration actuelle :
+- Tailscale tourne dans le conteneur Docker `tailscale`, en réseau `host`.
+- Le conteneur `mot-files` (nginx:alpine) sert `/DATA/mot-overlay` en lecture seule, uniquement sur `127.0.0.1:8099`.
+- Funnel est activé **sur le port 8443 uniquement**, pour le seul chemin `/mot-overlay` :
+  `https://zimaos.taile8239c.ts.net:8443/mot-overlay/`
+- Le port 443 (`/` → `127.0.0.1:8585`) reste **réservé au tailnet**. Ne jamais activer Funnel sur 443 : cela exposerait ce service.
 
-Seul ce dossier statique est public : pas d'IP exposée, pas de port ouvert. Pour couper l'accès : `tailscale funnel reset`.
+Commandes utiles (sur zimaos) :
+```bash
+sudo docker exec tailscale tailscale funnel status          # vérifier
+sudo docker exec tailscale tailscale funnel --https=8443 off # couper l'accès public
+```
 
-### 3. Renseigner les adresses dans l'app
-Dans `src-tauri/tauri.conf.json` → `plugins.updater.endpoints`, remplacez :
-- `MACHINE.TAILNET` par votre nom Tailscale ;
-- `ORGANISATION` par le nom de l'organisation GitHub.
+Pour que le script puisse copier les fichiers sans `sudo`, une seule fois :
+```bash
+sudo chown "$USER" /DATA/mot-overlay
+```
 
-L'app essaie Tailscale en premier, puis GitHub en secours (si le serveur maison est éteint).
+### 3. Adresses dans l'app (déjà renseignées)
+`src-tauri/tauri.conf.json` → `plugins.updater.endpoints` : Tailscale (`:8443`) en premier, GitHub `mot-overlay/ministry-of-truth-overlay` en secours, si zimaos est éteint.
 
 ### 4. Sauvegarder la clé de signature ⚠️
 `C:\Users\<vous>\.tauri\mot-overlay.key` signe les mises à jour.
@@ -40,12 +43,12 @@ L'app essaie Tailscale en premier, puis GitHub en secours (si le serveur maison 
 1. Augmentez `version` dans `package.json` (par exemple `0.1.0` → `0.2.0`). C'est la source unique de la version.
 2. Lancez :
    ```powershell
-   .\scripts\release.ps1 -Notes "Ce qui change" -PublishGitHub -TailscaleDir "\\SERVEUR\srv\mot-overlay"
+   .\scripts\release.ps1 -Notes "Ce qui change" -PublishGitHub -ScpTarget "<utilisateur>@<ip-de-zimaos>:/DATA/mot-overlay"
    ```
    Le script :
    - construit l'installeur release signé ;
    - génère `release/vX/github/latest.json` et `release/vX/tailscale/latest.json` ;
-   - copie l'installeur et le manifeste dans le dossier servi par Tailscale (`-TailscaleDir`) ;
+   - envoie l'installeur puis le manifeste sur zimaos par SSH (`-ScpTarget`) ;
    - crée la release GitHub avec l'installeur et `latest.json` (`-PublishGitHub`).
 3. Les overlays de vos amis détecteront la version dans les 6 h, ou au prochain démarrage.
 
