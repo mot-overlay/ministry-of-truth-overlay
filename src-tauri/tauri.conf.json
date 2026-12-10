@@ -38,7 +38,7 @@
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDgwOUIxNUU5NThEQjhBREQKUldUZGl0dFk2UldiZ0xDaUJtVGVCOUVIc056VXdLRE9kSEYvS1ZmK0E3RGE5eEJxUUUrbHFXcFIK",
       "endpoints": [
         "https://MACHINE.TAILNET.ts.net/mot-overlay/latest.json",
-        "https://github.com/ORGANISATION/ministry-of-truth-overlay/releases/latest/download/latest.json"
+        "https://github.com/mot-overlay/ministry-of-truth-overlay/releases/latest/download/latest.json"
       ],
       "windows": { "installMode": "passive" }
     }
