@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+/* Palette « Super-Terre » : carbone, jaune démocratie, accents de faction. */
+@theme {
+  --color-mot-yellow: #ffe800;
+  --color-mot-yellow-dim: #b3a300;
+  --color-carbon-950: #08080a;
+  --color-carbon-900: #0e0e11;
+  --color-carbon-800: #17171b;
+  --color-carbon-700: #222228;
+  --color-carbon-600: #33333b;
+  --color-carbon-400: #6b6b75;
+  --color-carbon-200: #b9b9c2;
+  --color-terminid: #ffb020;
+  --color-automaton: #ff4a3d;
+  --color-illuminate: #b56cff;
+  --color-super-earth: #3ea6ff;
+
+  --font-hud: "Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --font-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+}
+
+/* Fenêtre transparente : aucun fond sur html/body. */
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font-hud);
+  color: var(--color-carbon-200);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+/* Coins biseautés façon interface militaire. */
+.bevel {
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+.bevel-sm {
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+
+/* Bande de signalisation jaune/noir. */
+.hazard {
+  background: repeating-linear-gradient(-45deg, var(--color-mot-yellow) 0 8px, var(--color-carbon-950) 8px 16px);
+}
+
+/* Lignes de balayage discrètes, sans animation (zéro coût CPU). */
+.scanlines {
+  background-image: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px);
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-carbon-600) transparent;
+}
+
+input[type="range"] {
+  accent-color: var(--color-mot-yellow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
