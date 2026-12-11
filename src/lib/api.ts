@@ -82,6 +82,8 @@ export interface Campaign {
       endTime?: string;
     } | null;
     statistics?: { playerCount?: number };
+    biome?: { name?: string; description?: string } | null;
+    hazards?: { name?: string; description?: string }[];
   };
 }
 
@@ -112,13 +114,13 @@ class ApiError extends Error {
   }
 }
 
-async function getJson<T>(path: string): Promise<T> {
+async function getJson<T>(path: string, base = API_BASE, headers = HEADERS): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const res = await tauriFetch(`${API_BASE}${path}`, {
+    const res = await tauriFetch(`${base}${path}`, {
       method: "GET",
-      headers: HEADERS,
+      headers,
       signal: controller.signal,
       connectTimeout: REQUEST_TIMEOUT_MS,
     });
@@ -141,6 +143,57 @@ async function getJson<T>(path: string): Promise<T> {
   }
 }
 
+// --- Repli : API officielle du jeu (celle que l'API communautaire relaie) ------
+
+const OFFICIAL_BASE = "https://api.live.prod.thehelldiversgame.com/api";
+const WAR_ID = 801;
+const OFFICIAL_HEADERS: Record<string, string> = { Accept: "application/json", "Accept-Language": "fr-FR" };
+
+interface RawAssignment {
+  id32: number;
+  progress: number[];
+  expiresIn: number;
+  setting: {
+    overrideTitle?: string;
+    overrideBrief?: string;
+    taskDescription?: string;
+    tasks: AssignmentTask[];
+    reward?: { type: number; amount: number } | null;
+  };
+}
+
+/** Ordres Majeurs depuis l'API officielle, convertis au schéma v1. */
+async function fetchOfficialAssignments(): Promise<Assignment[]> {
+  const raw = await getJson<RawAssignment[]>(`/v2/Assignment/War/${WAR_ID}`, OFFICIAL_BASE, OFFICIAL_HEADERS);
+  if (!Array.isArray(raw)) throw new ApiError("API officielle : réponse inattendue");
+  const now = Date.now();
+  return raw.map((r) => ({
+    id: r.id32,
+    progress: r.progress ?? [],
+    title: r.setting?.overrideTitle || null,
+    briefing: r.setting?.overrideBrief || null,
+    description: r.setting?.taskDescription || null,
+    tasks: r.setting?.tasks ?? [],
+    reward: r.setting?.reward ?? null,
+    expiration: new Date(now + (r.expiresIn ?? 0) * 1000).toISOString(),
+  }));
+}
+
+/** /assignments communautaire, puis API officielle en cas d'échec. */
+async function fetchAssignments(): Promise<Assignment[]> {
+  try {
+    const list = await getJson<Assignment[]>("/assignments");
+    if (Array.isArray(list)) return list;
+    throw new ApiError("/assignments : réponse inattendue");
+  } catch (e) {
+    try {
+      return await fetchOfficialAssignments();
+    } catch {
+      throw e;
+    }
+  }
+}
+
 /**
  * Récupère les 3 ressources. Les Ordres Majeurs sont prioritaires : si seuls
  * /war ou /campaigns échouent, on garde la valeur précédente pour ceux-ci.
@@ -148,7 +201,7 @@ async function getJson<T>(path: string): Promise<T> {
 async function fetchSnapshot(prev: WarSnapshot | null): Promise<{ snap: WarSnapshot; partialError: string | null }> {
   const [war, assignments, campaigns] = await Promise.allSettled([
     getJson<War>("/war"),
-    getJson<Assignment[]>("/assignments"),
+    fetchAssignments(),
     getJson<Campaign[]>("/campaigns"),
   ]);
 

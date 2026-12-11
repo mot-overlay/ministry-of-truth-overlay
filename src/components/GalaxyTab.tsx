@@ -80,7 +80,11 @@ export function GalaxyTab({ state }: { state: WarDataState }) {
           </div>
         ) : (
           <p className="text-[12px] text-carbon-400">
-            {state.loading ? "Réception des directives…" : "Aucun Ordre Majeur actif pour le moment."}
+            {state.loading
+              ? "Réception des directives…"
+              : state.error
+                ? "Liaison avec la Super-Terre interrompue — nouvelle tentative automatique."
+                : "Aucun Ordre Majeur actif pour le moment."}
           </p>
         )}
       </section>
@@ -127,7 +131,13 @@ export function GalaxyTab({ state }: { state: WarDataState }) {
             })}
           </ul>
         ) : (
-          <p className="text-[12px] text-carbon-400">Aucune donnée de front disponible.</p>
+          <p className="text-[12px] text-carbon-400">
+            {state.loading
+              ? "Réception des fronts…"
+              : state.error
+                ? "Fronts indisponibles : l'API communautaire ne répond pas pour le moment."
+                : "Aucune donnée de front disponible."}
+          </p>
         )}
       </section>
     </div>

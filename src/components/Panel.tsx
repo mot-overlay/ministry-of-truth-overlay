@@ -7,13 +7,27 @@ import { WarbondsTab } from "./WarbondsTab";
 import { SettingsTab } from "./SettingsTab";
 import { Button, StatusDot } from "./ui";
 import { updateStore, useUpdates } from "../lib/updates";
+import { startResize, type ResizeDirection } from "../lib/window";
+import { SquadTab } from "./SquadTab";
+import { TipsTab } from "./TipsTab";
 
-type Tab = "galaxy" | "warbonds" | "settings";
+/** Poignées de redimensionnement (fenêtre sans bordure). */
+const GRIPS: { dir: ResizeDirection; className: string }[] = [
+  { dir: "West", className: "top-10 bottom-4 left-0 w-1.5 cursor-ew-resize" },
+  { dir: "East", className: "top-10 right-0 bottom-4 w-1.5 cursor-ew-resize" },
+  { dir: "South", className: "right-4 bottom-0 left-4 h-1.5 cursor-ns-resize" },
+  { dir: "SouthWest", className: "bottom-0 left-0 size-4 cursor-nesw-resize" },
+  { dir: "SouthEast", className: "right-0 bottom-0 size-4 cursor-nwse-resize" },
+];
+
+type Tab = "galaxy" | "squad" | "tips" | "warbonds" | "settings";
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: "galaxy", label: "Carte Galactique" },
+  { id: "galaxy", label: "Galaxie" },
+  { id: "squad", label: "Escouade" },
+  { id: "tips", label: "Conseils" },
   { id: "warbonds", label: "Warbonds" },
-  { id: "settings", label: "Paramètres" },
+  { id: "settings", label: "Réglages" },
 ];
 
 function timeAgo(ts: number | undefined): string {
@@ -31,7 +45,7 @@ export function Panel({ state, settings, update }: { state: WarDataState; settin
 
   return (
     <div
-      className="bevel flex h-full flex-col border border-carbon-600 shadow-2xl"
+      className="bevel relative flex h-full flex-col border border-carbon-600 shadow-2xl"
       style={{ backgroundColor: `rgba(14, 14, 17, ${settings.panelOpacity})` }}
     >
       {/* En-tête déplaçable */}
@@ -78,7 +92,7 @@ export function Panel({ state, settings, update }: { state: WarDataState; settin
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`bevel-sm flex-1 px-2 py-1.5 text-[11px] font-bold tracking-widest uppercase transition-colors ${
+            className={`bevel-sm min-w-0 flex-1 truncate px-1 py-1.5 text-[10px] font-bold tracking-wide uppercase transition-colors ${
               tab === t.id ? "bg-mot-yellow text-carbon-950" : "bg-carbon-800 text-carbon-400 hover:bg-carbon-700 hover:text-white"
             }`}
           >
@@ -90,7 +104,9 @@ export function Panel({ state, settings, update }: { state: WarDataState; settin
       {/* Contenu */}
       <main className="scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-3">
         {tab === "galaxy" && <GalaxyTab state={state} />}
-        {tab === "warbonds" && <WarbondsTab />}
+        {tab === "squad" && <SquadTab state={state} settings={settings} update={update} />}
+        {tab === "tips" && <TipsTab state={state} settings={settings} />}
+        {tab === "warbonds" && <WarbondsTab settings={settings} update={update} />}
         {tab === "settings" && <SettingsTab settings={settings} update={update} data={state} />}
       </main>
 
@@ -107,6 +123,20 @@ export function Panel({ state, settings, update }: { state: WarDataState; settin
         <span className="flex-1" />
         <span>Pour la Super-Terre</span>
       </footer>
+      {GRIPS.map((g) => (
+        <div
+          key={g.dir}
+          aria-hidden
+          onMouseDown={(e) => {
+            if (e.button === 0) startResize(g.dir);
+          }}
+          className={`absolute z-10 ${g.className}`}
+        />
+      ))}
+      {/* Repère visuel du coin redimensionnable */}
+      <svg viewBox="0 0 10 10" className="pointer-events-none absolute right-2 bottom-2 size-2.5 text-carbon-400" aria-hidden>
+        <path d="M9 1 1 9M9 5 5 9" stroke="currentColor" strokeWidth="1.2" />
+      </svg>
     </div>
   );
 }

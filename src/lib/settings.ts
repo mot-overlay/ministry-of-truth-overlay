@@ -10,6 +10,33 @@ export interface Settings {
   shortcut: string;
   /** En mode Passif : masquer complètement l'overlay au lieu d'afficher le HUD. */
   hideOnPassive: boolean;
+  /** Taille du panneau choisie par l'utilisateur (pixels logiques), null = défaut. */
+  windowSize: { width: number; height: number } | null;
+  /** Warbonds possédés (le Warbond gratuit est toujours considéré comme possédé). */
+  ownedWarbonds: string[];
+  /** Coéquipiers enregistrés. */
+  squad: SquadMember[];
+  /** Rôle que je veux jouer (null = attribué automatiquement). */
+  myRole: Role | null;
+  /** Clé Steam Web API (https://steamcommunity.com/dev/apikey), stockée localement. */
+  steamApiKey: string;
+  /** SteamID64 du joueur. */
+  steamId: string;
+}
+
+export type Role = "antitank" | "horde" | "support" | "scout";
+
+export interface SquadMember {
+  id: string;
+  name: string;
+  /** Rôle préféré, ou null = flexible. */
+  role: Role | null;
+  /** Présent dans l'escouade actuelle. */
+  active: boolean;
+  /** Stratagèmes choisis pour la partie en cours. */
+  stratagems?: string[];
+  /** SteamID64 si le joueur a été détecté via Steam. */
+  steamId?: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -17,7 +44,16 @@ export const DEFAULT_SETTINGS: Settings = {
   panelOpacity: 0.92,
   shortcut: "Alt+H",
   hideOnPassive: false,
+  windowSize: null,
+  ownedWarbonds: [],
+  squad: [],
+  myRole: null,
+  steamApiKey: "",
+  steamId: "",
 };
+
+/** Taille par défaut du panneau (doit correspondre à tauri.conf.json). */
+export const DEFAULT_WINDOW_SIZE = { width: 440, height: 640 };
 
 const KEY = "mot.settings.v1";
 

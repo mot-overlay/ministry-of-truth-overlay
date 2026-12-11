@@ -349,6 +349,20 @@ pub fn run() {
                 let _ = window.set_ignore_cursor_events(true);
                 let _ = window.show();
             }
+
+            // Le jeu (fenêtré sans bordure) peut repasser au-dessus de l'overlay
+            // quand il reprend le focus (chargement de mission, alt-tab…).
+            // On réaffirme régulièrement HWND_TOPMOST ; tao utilise
+            // SWP_NOACTIVATE, donc le focus du jeu n'est jamais volé.
+            let keeper = handle.clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                if let Ok(window) = main_window(&keeper) {
+                    if window.is_visible().unwrap_or(false) {
+                        let _ = window.set_always_on_top(true);
+                    }
+                }
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

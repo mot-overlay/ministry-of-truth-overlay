@@ -36,20 +36,34 @@ if ("$tsEndpoint$ghEndpoint" -match 'MACHINE\.TAILNET|/ORGANISATION/') {
 
 # --- Cle de signature (jamais dans le depot) ------------------------------------
 if (-not (Test-Path $KeyPath)) { throw "Cle privee introuvable : $KeyPath" }
-$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content $KeyPath -Raw
-if (-not $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) { $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "" }
+# La signature se fait APRES le build, avec `tauri signer sign` : PowerShell supprime
+# une variable d'environnement vide, si bien qu'un mot de passe vide dans
+# TAURI_SIGNING_PRIVATE_KEY_PASSWORD declenchait une invite interactive qui echouait.
+$keyPassword = "$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
+Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY -ErrorAction SilentlyContinue
+$tauriCli = Join-Path $root "node_modules\.bin\tauri.cmd"
 
 # --- Contournement des chemins Windows trop longs (LNK1104) ----------------------
 if (-not $TargetDir -and $root.Length -gt 100) { $TargetDir = Join-Path $env:TEMP "mot-target" }
 if ($TargetDir) { $env:CARGO_TARGET_DIR = $TargetDir } else { $TargetDir = Join-Path $root "src-tauri\target" }
 
 Write-Host "==> Build release v$version" -ForegroundColor Yellow
-npm run tauri build
+# Build sans artefacts updater (ils exigeraient la cle) ; signature juste apres.
+$noUpdaterConf = Join-Path $env:TEMP "mot-no-updater-artifacts.json"
+[IO.File]::WriteAllText($noUpdaterConf, '{"bundle":{"createUpdaterArtifacts":false}}', (New-Object Text.UTF8Encoding $false))
+& $tauriCli build --config $noUpdaterConf
 if ($LASTEXITCODE -ne 0) { throw "Echec du build" }
 
 # --- Collecte des artefacts --------------------------------------------------------
 $nsis = Join-Path $TargetDir "release\bundle\nsis"
 $setup = Get-ChildItem $nsis -Filter "*_${version}_x64-setup.exe" | Select-Object -First 1
+if (-not $setup) { throw "Installeur introuvable dans $nsis" }
+
+Write-Host "==> Signature de l'installeur" -ForegroundColor Yellow
+# PowerShell 5.1 supprime les arguments vides : '""' y transmet une chaine vide.
+$pwArg = if ($keyPassword) { $keyPassword } elseif ($PSVersionTable.PSVersion.Major -lt 7) { '""' } else { "" }
+& $tauriCli signer sign -f $KeyPath -p $pwArg $setup.FullName
+if ($LASTEXITCODE -ne 0) { throw "Echec de la signature" }
 $sig = Get-Item "$($setup.FullName).sig"
 $out = Join-Path $root "release\v$version"
 New-Item -ItemType Directory -Force $out | Out-Null
