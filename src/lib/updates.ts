@@ -26,13 +26,20 @@ class UpdateStore {
 
   getState = () => this.state;
 
+  /**
+   * Lance les vérifications périodiques (appelé au démarrage de l'app, pas au
+   * premier affichage du menu : l'utilisateur peut ne jamais ouvrir Alt+H).
+   */
+  start = () => {
+    if (this.started) return;
+    this.started = true;
+    setTimeout(() => void this.check(), FIRST_CHECK_MS);
+    setInterval(() => void this.check(), CHECK_EVERY_MS);
+  };
+
   subscribe = (l: () => void) => {
     this.listeners.add(l);
-    if (!this.started) {
-      this.started = true;
-      setTimeout(() => void this.check(), FIRST_CHECK_MS);
-      setInterval(() => void this.check(), CHECK_EVERY_MS);
-    }
+    this.start();
     return () => this.listeners.delete(l);
   };
 

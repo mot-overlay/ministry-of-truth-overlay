@@ -42,6 +42,8 @@ export interface Assignment {
   tasks: AssignmentTask[];
   reward?: { type: number; amount: number } | null;
   expiration: string;
+  /** Drapeaux bruts de l'ordre (voir isOptionOrder). */
+  flags?: number;
 }
 
 export interface WarStatistics {
@@ -159,6 +161,7 @@ interface RawAssignment {
     taskDescription?: string;
     tasks: AssignmentTask[];
     reward?: { type: number; amount: number } | null;
+    flags?: number;
   };
 }
 
@@ -176,6 +179,7 @@ async function fetchOfficialAssignments(): Promise<Assignment[]> {
     tasks: r.setting?.tasks ?? [],
     reward: r.setting?.reward ?? null,
     expiration: new Date(now + (r.expiresIn ?? 0) * 1000).toISOString(),
+    flags: r.setting?.flags,
   }));
 }
 
@@ -183,11 +187,11 @@ async function fetchOfficialAssignments(): Promise<Assignment[]> {
 async function fetchAssignments(): Promise<Assignment[]> {
   try {
     const list = await getJson<Assignment[]>("/assignments");
-    if (Array.isArray(list)) return list;
+    if (Array.isArray(list)) return sanitizeAssignments(list);
     throw new ApiError("/assignments : réponse inattendue");
   } catch (e) {
     try {
-      return await fetchOfficialAssignments();
+      return sanitizeAssignments(await fetchOfficialAssignments());
     } catch {
       throw e;
     }
@@ -222,7 +226,7 @@ async function fetchSnapshot(prev: WarSnapshot | null): Promise<{ snap: WarSnaps
           : (prev?.assignments ?? []),
       campaigns:
         campaigns.status === "fulfilled" && Array.isArray(campaigns.value)
-          ? campaigns.value
+          ? sanitizeCampaigns(campaigns.value)
           : (prev?.campaigns ?? []),
       fetchedAt: Date.now(),
     },
@@ -230,12 +234,51 @@ async function fetchSnapshot(prev: WarSnapshot | null): Promise<{ snap: WarSnaps
   };
 }
 
+// --- Validation -----------------------------------------------------------------
+// Une entrée mal formée (API qui change de schéma, cache ancien) est écartée
+// plutôt que de faire planter tout l'affichage.
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+const nums = (v: unknown): number[] => (Array.isArray(v) ? v.filter((x): x is number => typeof x === "number") : []);
+
+export function sanitizeAssignments(list: unknown): Assignment[] {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((a): a is Assignment => isObj(a) && typeof a.id === "number" && Array.isArray(a.tasks))
+    .map((a) => ({
+      ...a,
+      progress: nums(a.progress),
+      tasks: a.tasks.filter(isObj).map((t) => ({ type: Number(t.type) || 0, values: nums(t.values), valueTypes: nums(t.valueTypes) })),
+      expiration: typeof a.expiration === "string" ? a.expiration : "",
+    }));
+}
+
+export function sanitizeCampaigns(list: unknown): Campaign[] {
+  if (!Array.isArray(list)) return [];
+  return list.filter(
+    (c): c is Campaign =>
+      isObj(c) &&
+      typeof c.id === "number" &&
+      isObj(c.planet) &&
+      typeof c.planet.name === "string" &&
+      typeof c.planet.health === "number" &&
+      typeof c.planet.maxHealth === "number",
+  );
+}
+
 // --- Cache -------------------------------------------------------------------
 
 function readCache(): WarSnapshot | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
-    return raw ? (JSON.parse(raw) as WarSnapshot) : null;
+    if (!raw) return null;
+    const snap = JSON.parse(raw) as WarSnapshot;
+    return {
+      war: snap.war ?? null,
+      assignments: sanitizeAssignments(snap.assignments),
+      campaigns: sanitizeCampaigns(snap.campaigns),
+      fetchedAt: typeof snap.fetchedAt === "number" ? snap.fetchedAt : 0,
+    };
   } catch {
     return null;
   }
@@ -343,11 +386,32 @@ export function taskProgress(a: Assignment, i: number): TaskProgress {
   return { current, goal, ratio };
 }
 
-/** Progression globale (%) d'un Ordre Majeur : moyenne des objectifs. */
+/**
+ * Ordre « à options » : remplir UN des objectifs suffit (le jeu affiche
+ * « Option 1 / Option 2 … »). Heuristique : bit 2 des drapeaux, relevé sur
+ * l'ordre 1718331013 (flags = 3, briefing « … ou … », options dans le jeu).
+ */
+export function isOptionOrder(a: Assignment): boolean {
+  return a.tasks.length > 1 && ((a.flags ?? 0) & 2) !== 0;
+}
+
+/**
+ * Progression globale (%) d'un Ordre Majeur : moyenne des objectifs, ou
+ * meilleur objectif pour un ordre à options.
+ */
 export function assignmentProgress(a: Assignment): number {
   if (!a.tasks?.length) return 0;
-  const sum = a.tasks.reduce((acc, _t, i) => acc + taskProgress(a, i).ratio, 0);
-  return (sum / a.tasks.length) * 100;
+  const ratios = a.tasks.map((_t, i) => taskProgress(a, i).ratio);
+  if (isOptionOrder(a)) return Math.max(...ratios) * 100;
+  return (ratios.reduce((x, y) => x + y, 0) / ratios.length) * 100;
+}
+
+/** Ordres encore en cours (un ordre expiré resté en cache est écarté). */
+export function activeAssignments(list: Assignment[] | undefined, now = Date.now()): Assignment[] {
+  return (list ?? []).filter((a) => {
+    const end = Date.parse(a.expiration);
+    return Number.isNaN(end) || end > now;
+  });
 }
 
 export function campaignLiberation(c: Campaign): { pct: number; defense: boolean } {

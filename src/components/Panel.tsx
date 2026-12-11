@@ -10,6 +10,7 @@ import { updateStore, useUpdates } from "../lib/updates";
 import { startResize, type ResizeDirection } from "../lib/window";
 import { SquadTab } from "./SquadTab";
 import { TipsTab } from "./TipsTab";
+import { ErrorBoundary } from "./ErrorBoundary";
 
 /** Poignées de redimensionnement (fenêtre sans bordure). */
 const GRIPS: { dir: ResizeDirection; className: string }[] = [
@@ -103,11 +104,13 @@ export function Panel({ state, settings, update }: { state: WarDataState; settin
 
       {/* Contenu */}
       <main className="scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        <ErrorBoundary key={tab} compact>
         {tab === "galaxy" && <GalaxyTab state={state} />}
         {tab === "squad" && <SquadTab state={state} settings={settings} update={update} />}
         {tab === "tips" && <TipsTab state={state} settings={settings} />}
         {tab === "warbonds" && <WarbondsTab settings={settings} update={update} />}
         {tab === "settings" && <SettingsTab settings={settings} update={update} data={state} />}
+        </ErrorBoundary>
       </main>
 
       {/* Pied : état de la liaison */}

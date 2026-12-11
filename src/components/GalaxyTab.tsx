@@ -1,5 +1,7 @@
 import {
+  activeAssignments,
   assignmentProgress,
+  isOptionOrder,
   campaignLiberation,
   formatNumber,
   formatRemaining,
@@ -33,12 +35,15 @@ function MajorOrderCard({ mo, now }: { mo: Assignment; now: number }) {
 
       {mo.tasks.length > 1 && (
         <ul className="mt-3 space-y-1.5">
+          {isOptionOrder(mo) && (
+            <li className="text-[10px] tracking-wider text-carbon-400 uppercase">Une seule option suffit</li>
+          )}
           {mo.tasks.map((_, i) => {
             const t = taskProgress(mo, i);
             const done = t.ratio >= 1;
             return (
               <li key={i} className="flex items-center gap-2 text-[11px]">
-                <span className={`w-4 text-center font-bold ${done ? "text-mot-yellow" : "text-carbon-400"}`}>{done ? "✓" : i + 1}</span>
+                <span className={`w-5 text-center font-bold ${done ? "text-mot-yellow" : "text-carbon-400"}`}>{done ? "✓" : isOptionOrder(mo) ? `O${i + 1}` : i + 1}</span>
                 <div className="flex-1">
                   <ProgressBar value={t.ratio * 100} height={3} />
                 </div>
@@ -62,7 +67,7 @@ function MajorOrderCard({ mo, now }: { mo: Assignment; now: number }) {
 
 export function GalaxyTab({ state }: { state: WarDataState }) {
   const now = useNow();
-  const assignments = state.data?.assignments ?? [];
+  const assignments = activeAssignments(state.data?.assignments, now);
   const campaigns = [...(state.data?.campaigns ?? [])].sort(
     (a, b) => (b.planet.statistics?.playerCount ?? 0) - (a.planet.statistics?.playerCount ?? 0),
   );

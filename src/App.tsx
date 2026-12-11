@@ -4,7 +4,7 @@ import { Panel } from "./components/Panel";
 import { useWarData } from "./lib/hooks";
 import { overlay } from "./lib/overlay";
 import { useSettings } from "./lib/settings";
-import { applySize, onResized } from "./lib/window";
+import { applySize, onMoved, onResized, restorePosition } from "./lib/window";
 
 export default function App() {
   const [settings, update] = useSettings();
@@ -41,10 +41,18 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Taille du panneau : restaurée au démarrage, enregistrée à chaque redimensionnement.
+  // Taille et position : restaurées au démarrage, enregistrées à chaque changement.
   useEffect(() => {
-    if (settings.windowSize) void applySize(settings.windowSize).catch(() => undefined);
-    return onResized((windowSize) => update({ windowSize }));
+    void (async () => {
+      if (settings.windowSize) await applySize(settings.windowSize, { reposition: false }).catch(() => undefined);
+      await restorePosition(settings.windowPosition).catch(() => undefined);
+    })();
+    const offResize = onResized((windowSize) => update({ windowSize }));
+    const offMove = onMoved((windowPosition) => update({ windowPosition }));
+    return () => {
+      offResize();
+      offMove();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

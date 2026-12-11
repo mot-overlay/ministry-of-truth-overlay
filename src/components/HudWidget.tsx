@@ -1,4 +1,4 @@
-import { assignmentProgress, formatRemaining, type WarDataState } from "../lib/api";
+import { activeAssignments, assignmentProgress, formatRemaining, type WarDataState } from "../lib/api";
 import { useNow } from "../lib/hooks";
 import { ProgressBar, StatusDot } from "./ui";
 
@@ -8,7 +8,7 @@ import { ProgressBar, StatusDot } from "./ui";
  */
 export function HudWidget({ state, opacity, shortcut }: { state: WarDataState; opacity: number; shortcut: string }) {
   const now = useNow();
-  const mo = state.data?.assignments?.[0];
+  const mo = activeAssignments(state.data?.assignments, now)[0];
   const players = state.data?.war?.statistics?.playerCount;
   const status = state.error && !state.data ? "error" : state.stale ? "stale" : state.data ? "ok" : "loading";
 

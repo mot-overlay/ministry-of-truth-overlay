@@ -12,6 +12,8 @@ export interface Settings {
   hideOnPassive: boolean;
   /** Taille du panneau choisie par l'utilisateur (pixels logiques), null = défaut. */
   windowSize: { width: number; height: number } | null;
+  /** Position de la fenêtre (pixels physiques), null = coin haut droit. */
+  windowPosition: { x: number; y: number } | null;
   /** Warbonds possédés (le Warbond gratuit est toujours considéré comme possédé). */
   ownedWarbonds: string[];
   /** Coéquipiers enregistrés. */
@@ -45,6 +47,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shortcut: "Alt+H",
   hideOnPassive: false,
   windowSize: null,
+  windowPosition: null,
   ownedWarbonds: [],
   squad: [],
   myRole: null,
